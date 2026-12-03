@@ -1,0 +1,1698 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>วันนี้ฟีลไหน • แชร์อารมณ์ให้เพื่อนดู</title>
+
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Load Inter + Noto Sans Thai / Prompt for clean Thai + modern UI typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Thai"', '"Inter"', 'system-ui', 'sans-serif'],
+          },
+          boxShadow: {
+            soft: '0 14px 34px -12px rgba(24, 24, 27, 0.08)',
+            card: '0 8px 24px -8px rgba(24, 24, 27, 0.06)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Smooth ambient background transition and gentle micro-interactions */
+    body {
+      font-family: 'Noto Sans Thai', 'Inter', system-ui, sans-serif;
+      transition: background 0.5s ease;
+    }
+
+    @keyframes popIn {
+      0% {
+        opacity: 0;
+        transform: scale(0.95) translateY(6px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .animate-pop {
+      animation: popIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% {
+        transform: translateY(0px);
+      }
+      50% {
+        transform: translateY(-5px);
+      }
+    }
+
+    .mood-float {
+      animation: floatSlow 3.4s ease-in-out infinite;
+    }
+
+    /* Hide scrollbar cleanly for horizontal pill strips on mobile */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased text-stone-800 selection:bg-amber-200/70">
+  <!-- Main App Wrapper -->
+  <div id="app" class="min-h-screen w-full px-4 py-6 sm:px-6 sm:py-10 flex flex-col items-center">
+    <div class="w-full max-w-lg flex flex-col gap-5">
+
+      <!-- Top Header & Mode Switcher -->
+      <header class="flex items-center justify-between gap-2 bg-white/80 backdrop-blur-md border border-white/90 rounded-3xl px-4 py-3 shadow-card">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="text-xl leading-none" aria-hidden="true">🫧</span>
+          <div class="truncate">
+            <h1 class="text-sm sm:text-base font-bold text-stone-900 truncate">วันนี้ฟีลไหน</h1>
+            <p id="roleBadgeText" class="text-[11px] text-stone-500 truncate">โหมดเพื่อนดูอย่างเดียว (Read-only)</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            id="shareLinkBtn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold bg-stone-100 hover:bg-stone-200/80 active:scale-95 text-stone-700 transition cursor-pointer"
+            title="คัดลอกลิงก์แชร์"
+          >
+            <span>🔗</span>
+            <span class="hidden xs:inline sm:inline">แชร์ลิงก์</span>
+          </button>
+
+          <button
+            id="ownerToggleBtn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold bg-stone-900 hover:bg-stone-800 active:scale-95 text-white transition cursor-pointer"
+          >
+            <span id="ownerToggleIcon">🔒</span>
+            <span id="ownerToggleLabel">โหมดเจ้าของ</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Toast / Feedback Banner -->
+      <div
+        id="toastBanner"
+        class="hidden items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-stone-900 text-white text-xs sm:text-sm font-medium shadow-lg animate-pop"
+        role="status"
+      >
+        <span id="toastMessage">คัดลอกลิงก์เรียบร้อยแล้ว!</span>
+        <button
+          id="toastCloseBtn"
+          type="button"
+          class="text-stone-300 hover:text-white text-xs px-1.5 py-0.5 rounded-lg cursor-pointer"
+          aria-label="ปิดข้อความแจ้งเตือน"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- Hero Mood Card (Visible to Friends & Owner) -->
+      <section
+        id="heroMoodCard"
+        class="relative overflow-hidden bg-white/85 backdrop-blur-md border border-white rounded-[2rem] p-6 sm:p-7 shadow-soft transition-all duration-300"
+      >
+        <!-- Top Status Strip -->
+        <div class="flex items-center justify-between gap-2 mb-5">
+          <span
+            id="ownerNamePill"
+            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-stone-100 text-stone-700"
+          >
+            <span>✨</span>
+            <span id="displayOwnerName">ของฉันเอง</span>
+          </span>
+
+          <span id="displayTimestamp" class="text-xs text-stone-400 font-medium">
+            อัปเดตเมื่อสักครู่
+          </span>
+        </div>
+
+        <!-- Center Mood Visual & Label -->
+        <div class="flex flex-col items-center text-center my-2">
+          <div
+            id="moodEmojiContainer"
+            class="mood-float w-24 h-24 sm:w-28 sm:h-28 rounded-[2rem] flex items-center justify-center text-5xl sm:text-6xl shadow-inner mb-4 transition-colors duration-300"
+          >
+            <span id="displayMoodEmoji">😌</span>
+          </div>
+
+          <div class="inline-flex items-center gap-2 mb-2">
+            <span
+              id="displayMoodLabel"
+              class="text-xl sm:text-2xl font-bold text-stone-900 tracking-tight"
+            >
+              ชิล ๆ สบาย ๆ
+            </span>
+          </div>
+
+          <!-- Custom Status Message -->
+          <p
+            id="displayStatusMessage"
+            class="text-sm sm:text-base text-stone-600 leading-relaxed max-w-md bg-stone-50/90 border border-stone-200/70 rounded-2xl px-4 py-3 mt-1"
+          >
+            นั่งจิบกาแฟเย็น ๆ ฟังเพลงเบา ๆ วันนี้ไม่รีบอะไรเลย
+          </p>
+
+          <!-- Optional Vibe / Activity Tag -->
+          <div id="displayVibeWrapper" class="mt-3.5">
+            <span
+              id="displayVibeTag"
+              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition"
+            >
+              <span>🎧</span>
+              <span id="displayVibeText">ฟังเพลงชิล ๆ</span>
+            </span>
+          </div>
+
+          <!-- Friend View Energy Bar (0% - 100%) -->
+          <div
+            id="displayEnergySection"
+            class="w-full max-w-md mt-5 bg-stone-50/90 border border-stone-200/75 rounded-2xl p-3.5 text-left"
+          >
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-bold text-stone-700 flex items-center gap-1.5">
+                <span>⚡</span>
+                <span>แถบพลังงานตอนนี้</span>
+              </span>
+              <div class="flex items-center gap-1.5">
+                <span id="displayEnergyLabel" class="text-[11px] font-medium text-stone-500">
+                  แบตยังพอมี
+                </span>
+                <span
+                  id="displayEnergyPercent"
+                  class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800"
+                >
+                  75%
+                </span>
+              </div>
+            </div>
+            <div
+              class="w-full h-3 rounded-full bg-stone-200/80 overflow-hidden p-0.5"
+              role="progressbar"
+              id="energyProgressBarTrack"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="75"
+              aria-label="ระดับพลังงาน"
+            >
+              <div
+                id="displayEnergyBarFill"
+                class="h-full rounded-full transition-all duration-500 ease-out"
+                style="width: 75%; background: linear-gradient(90deg, #10b981, #34d399);"
+              ></div>
+            </div>
+          </div>
+
+          <!-- Friend View Mood Boosters ("สิ่งที่ต้องการเพื่อให้อารมณ์ดีขึ้น") -->
+          <div
+            id="displayBoostersSection"
+            class="w-full max-w-md mt-3.5 bg-stone-50/90 border border-stone-200/75 rounded-2xl p-3.5 text-left"
+          >
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <span class="text-xs font-bold text-stone-700 flex items-center gap-1.5">
+                <span>🌈</span>
+                <span>สิ่งที่ต้องการเพื่อให้อารมณ์ดีขึ้น</span>
+              </span>
+              <span id="displayBoostersCount" class="text-[11px] text-stone-400"></span>
+            </div>
+            <div id="displayBoostersList" class="flex flex-wrap gap-1.5">
+              <!-- Populated via JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Friend View Notice -->
+        <div
+          id="friendReadOnlyNote"
+          class="mt-6 pt-4 border-t border-stone-200/70 flex items-center justify-between text-[11px] sm:text-xs text-stone-400"
+        >
+          <span>👀 มุมมองสำหรับเพื่อน • เข้าดูผ่านลิงก์เดียวได้ทันที</span>
+          <span id="linkSyncIndicator" class="text-stone-500 font-medium">พร้อมแชร์</span>
+        </div>
+      </section>
+
+      <!-- Owner Customizer & Editor Panel (Only shown when Owner is unlocked) -->
+      <section
+        id="ownerEditorPanel"
+        class="hidden bg-white/90 backdrop-blur-md border border-amber-200/80 rounded-[2rem] p-5 sm:p-6 shadow-soft animate-pop"
+      >
+        <div class="flex items-center justify-between gap-2 pb-4 mb-5 border-b border-stone-100">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
+              <span>🎛️</span>
+              <span>อัปเดตอารมณ์ของวันนี้</span>
+            </h2>
+            <p class="text-xs text-stone-500 mt-0.5">
+              แก้แล้วลิงก์แชร์จะอัปเดตสถานะล่าสุดให้เพื่อนเห็นทันที
+            </p>
+          </div>
+          <button
+            id="lockOwnerBtn"
+            type="button"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-100 hover:bg-amber-200/80 text-amber-900 transition cursor-pointer"
+          >
+            ล็อกโหมดเจ้าของ
+          </button>
+        </div>
+
+        <form id="moodForm" class="space-y-5">
+          <!-- Mood Selector Grid -->
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-2.5">
+              1. เลือกอารมณ์ตอนนี้
+            </label>
+            <div id="moodGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <!-- Populated via JS -->
+            </div>
+          </div>
+
+          <!-- Status Message Input -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="statusInput" class="text-xs font-bold uppercase tracking-wider text-stone-500">
+                2. ข้อความบอกฟีล
+              </label>
+              <span id="statusCharCount" class="text-[11px] text-stone-400">0/120</span>
+            </div>
+            <textarea
+              id="statusInput"
+              rows="2"
+              maxlength="120"
+              placeholder="วันนี้เป็นยังไงบ้าง พิมพ์บอกเพื่อนสั้น ๆ ได้เลย..."
+              class="w-full rounded-2xl border border-stone-200 bg-stone-50/70 focus:bg-white focus:border-stone-400 focus:outline-none px-3.5 py-2.5 text-sm text-stone-800 transition resize-none"
+            ></textarea>
+          </div>
+
+          <!-- Vibe / Activity Tag Selector & Custom Tag -->
+          <div>
+            <label for="vibeInput" class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">
+              3. กิจกรรม / โทนฟีล (ไม่ใส่ก็ได้)
+            </label>
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-2 mb-2" id="presetVibesRow">
+              <!-- Populated via JS -->
+            </div>
+            <input
+              id="vibeInput"
+              type="text"
+              maxlength="36"
+              placeholder="หรือพิมพ์กิจกรรมเอง เช่น กำลังปั่นงาน, นอนกลิ้ง, เติมพลัง..."
+              class="w-full rounded-2xl border border-stone-200 bg-stone-50/70 focus:bg-white focus:border-stone-400 focus:outline-none px-3.5 py-2.5 text-sm text-stone-800 transition"
+            />
+          </div>
+
+          <!-- Owner Energy Bar Slider & Presets (0% - 100%) -->
+          <div class="bg-stone-50/80 border border-stone-200/70 rounded-2xl p-3.5">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <label for="energySlider" class="text-xs font-bold uppercase tracking-wider text-stone-500 flex items-center gap-1.5">
+                <span>⚡</span>
+                <span>4. แถบพลังงาน (0% - 100%)</span>
+              </label>
+              <span id="editorEnergyBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                75%
+              </span>
+            </div>
+
+            <input
+              id="energySlider"
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value="75"
+              class="w-full accent-stone-900 cursor-pointer my-1"
+            />
+
+            <div class="grid grid-cols-5 gap-1.5 mt-2" id="energyPresetsRow">
+              <!-- Populated via JS -->
+            </div>
+          </div>
+
+          <!-- Owner Mood Boosters Editor ("สิ่งที่ต้องการเพื่อให้อารมณ์ดีขึ้น") -->
+          <div class="bg-stone-50/80 border border-stone-200/70 rounded-2xl p-3.5">
+            <label for="newBoosterInput" class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-2">
+              🌈 5. สิ่งที่ต้องการเพื่อให้อารมณ์ดีขึ้น
+            </label>
+
+            <!-- Quick presets to add -->
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-2.5" id="presetBoostersRow">
+              <!-- Populated via JS -->
+            </div>
+
+            <!-- Add custom booster item -->
+            <div class="flex gap-2 mb-3">
+              <input
+                id="newBoosterInput"
+                type="text"
+                maxlength="32"
+                placeholder="เช่น ขนมอร่อย, พักสายตา, ชานมไข่มุก..."
+                class="flex-1 rounded-xl border border-stone-200 bg-white focus:border-stone-400 focus:outline-none px-3 py-2 text-xs sm:text-sm text-stone-800 transition"
+              />
+              <button
+                id="addBoosterBtn"
+                type="button"
+                class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-stone-900 hover:bg-stone-800 text-white transition shrink-0 cursor-pointer"
+              >
+                + เพิ่ม
+              </button>
+            </div>
+
+            <!-- Editable booster chips list -->
+            <div id="editorBoostersList" class="flex flex-wrap gap-1.5">
+              <!-- Populated via JS -->
+            </div>
+            <p class="text-[11px] text-stone-400 mt-2">
+              แตะที่รายการเพื่อสลับสถานะ "ต้องการตอนนี้ / พักไว้ก่อน" หรือกด ✕ เพื่อลบออก
+            </p>
+          </div>
+
+          <!-- Owner Display Name & PIN Settings Row -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label for="ownerNameInput" class="block text-xs font-semibold text-stone-600 mb-1">
+                ชื่อที่โชว์ให้เพื่อนเห็น
+              </label>
+              <input
+                id="ownerNameInput"
+                type="text"
+                maxlength="24"
+                placeholder="เช่น มายด์, บอส, เค้าเอง"
+                class="w-full rounded-xl border border-stone-200 bg-stone-50/70 focus:bg-white focus:border-stone-400 focus:outline-none px-3 py-2 text-sm text-stone-800 transition"
+              />
+            </div>
+
+            <div>
+              <label for="newPinInput" class="block text-xs font-semibold text-stone-600 mb-1">
+                รหัส PIN ล็อกเจ้าของ (4-6 หลัก)
+              </label>
+              <input
+                id="newPinInput"
+                type="password"
+                inputmode="numeric"
+                maxlength="6"
+                placeholder="ค่าเริ่มต้น: 1234"
+                class="w-full rounded-xl border border-stone-200 bg-stone-50/70 focus:bg-white focus:border-stone-400 focus:outline-none px-3 py-2 text-sm text-stone-800 transition"
+              />
+            </div>
+          </div>
+
+          <!-- Primary Save Button -->
+          <button
+            type="submit"
+            class="w-full py-3.5 px-4 rounded-2xl bg-stone-900 hover:bg-stone-800 active:scale-[0.99] text-white font-semibold text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <span>✨</span>
+            <span>อัปเดตอารมณ์ & บันทึกลงลิงก์</span>
+          </button>
+        </form>
+
+        <!-- Save / Export / Import State Tools -->
+        <div class="mt-5 pt-4 border-t border-stone-100">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-stone-400 mb-2.5">
+            สำรองข้อมูล & แชร์สถานะ (Export / Import)
+          </p>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <button
+              id="copyShareUrlBtn"
+              type="button"
+              class="px-3 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200/80 text-stone-700 transition cursor-pointer"
+            >
+              🔗 คัดลอกลิงก์แชร์
+            </button>
+            <button
+              id="exportJsonBtn"
+              type="button"
+              class="px-3 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200/80 text-stone-700 transition cursor-pointer"
+            >
+              📤 คัดลอก JSON
+            </button>
+            <button
+              id="openImportModalBtn"
+              type="button"
+              class="col-span-2 sm:col-span-1 px-3 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200/80 text-stone-700 transition cursor-pointer"
+            >
+              📥 นำเข้า JSON
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Recent Mood History Log (Day / Week) -->
+      <section class="bg-white/85 backdrop-blur-md border border-white rounded-[2rem] p-5 sm:p-6 shadow-card">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-stone-900 flex items-center gap-2">
+              <span>🗓️</span>
+              <span>ประวัติอารมณ์ล่าสุด</span>
+            </h2>
+            <p class="text-xs text-stone-500">บันทึกความเคลื่อนไหวฟีลตลอดวันและสัปดาห์นี้</p>
+          </div>
+
+          <button
+            id="clearHistoryBtn"
+            type="button"
+            class="hidden px-2.5 py-1 rounded-xl text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+          >
+            ล้างประวัติ
+          </button>
+        </div>
+
+        <div id="historyList" class="space-y-2.5">
+          <!-- Populated via JS -->
+        </div>
+      </section>
+
+      <!-- Footer -->
+      <footer class="text-center text-[11px] text-stone-500/90 py-1">
+        แชร์ฟีลกันง่าย ๆ แค่ลิงก์เดียว • มีเพียงเจ้าของที่มี PIN เท่านั้นที่แก้ไขได้
+      </footer>
+    </div>
+  </div>
+
+  <!-- PIN Unlock Modal -->
+  <div
+    id="pinModal"
+    class="hidden fixed inset-0 z-50 bg-stone-950/45 backdrop-blur-xs flex items-center justify-center p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="pinModalTitle"
+  >
+    <div class="w-full max-w-sm bg-white rounded-[2rem] p-6 shadow-2xl border border-stone-100 animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <span class="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-amber-100 text-lg">
+          🔐
+        </span>
+        <button
+          id="closePinModalBtn"
+          type="button"
+          class="w-8 h-8 rounded-full hover:bg-stone-100 text-stone-500 flex items-center justify-center text-sm cursor-pointer"
+          aria-label="ปิดหน้าต่างรหัส PIN"
+        >
+          ✕
+        </button>
+      </div>
+
+      <h3 id="pinModalTitle" class="text-lg font-bold text-stone-900">เข้าสู่โหมดเจ้าของ</h3>
+      <p class="text-xs text-stone-500 mt-1 leading-relaxed">
+        ใส่รหัส PIN เพื่อปลดล็อกการแก้ไขอารมณ์และสถานะ (รหัสเริ่มต้นคือ <span class="font-semibold text-stone-700">1234</span>)
+      </p>
+
+      <form id="pinForm" class="mt-4 space-y-3">
+        <input
+          id="pinInput"
+          type="password"
+          inputmode="numeric"
+          maxlength="6"
+          placeholder="กรอกรหัส PIN 4-6 หลัก"
+          class="w-full text-center tracking-[0.35em] text-lg font-bold rounded-2xl border border-stone-200 bg-stone-50 focus:bg-white focus:border-stone-800 focus:outline-none px-4 py-3 text-stone-900 transition"
+          required
+        />
+        <p id="pinErrorMsg" class="hidden text-xs font-medium text-rose-600 text-center">
+          รหัส PIN ไม่ถูกต้อง ลองใหม่อีกครั้งนะ
+        </p>
+        <button
+          type="submit"
+          class="w-full py-3 rounded-2xl bg-stone-900 hover:bg-stone-800 text-white font-semibold text-sm transition cursor-pointer"
+        >
+          ปลดล็อกโหมดเจ้าของ
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Import JSON Modal -->
+  <div
+    id="importModal"
+    class="hidden fixed inset-0 z-50 bg-stone-950/45 backdrop-blur-xs flex items-center justify-center p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="importModalTitle"
+  >
+    <div class="w-full max-w-md bg-white rounded-[2rem] p-6 shadow-2xl border border-stone-100 animate-pop">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="importModalTitle" class="text-base font-bold text-stone-900">📥 นำเข้าข้อมูลสถานะ (JSON)</h3>
+        <button
+          id="closeImportModalBtn"
+          type="button"
+          class="w-8 h-8 rounded-full hover:bg-stone-100 text-stone-500 flex items-center justify-center text-sm cursor-pointer"
+          aria-label="ปิดหน้าต่างนำเข้าข้อมูล"
+        >
+          ✕
+        </button>
+      </div>
+      <p class="text-xs text-stone-500 mb-3">
+        วางโค้ด JSON ที่เคยสำรองไว้เพื่อกู้คืนอารมณ์และประวัติล่าสุด
+      </p>
+      <textarea
+        id="importJsonTextarea"
+        rows="6"
+        placeholder='{"moodId":"chill","status":"..."}'
+        class="w-full rounded-2xl border border-stone-200 bg-stone-50 focus:bg-white focus:border-stone-800 focus:outline-none p-3 text-xs font-mono text-stone-800 mb-3"
+      ></textarea>
+      <div class="flex gap-2 justify-end">
+        <button
+          id="cancelImportBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 text-stone-700 cursor-pointer"
+        >
+          ยกเลิก
+        </button>
+        <button
+          id="confirmImportBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl text-xs font-semibold bg-stone-900 hover:bg-stone-800 text-white cursor-pointer"
+        >
+          นำเข้าข้อมูล
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. MOOD CATALOG & PRESET VIBES
+    // =========================================================================
+    const MOODS = [
+      {
+        id: 'happy',
+        label: 'แฮปปี้สุด ๆ',
+        emoji: '🥰',
+        bgGradient: 'linear-gradient(155deg, #fff7ed 0%, #fef3c7 52%, #fce7f3 100%)',
+        badgeBg: '#fef3c7',
+        badgeText: '#92400e',
+        pillClass: 'bg-amber-50 border-amber-200/80 text-amber-900',
+      },
+      {
+        id: 'chill',
+        label: 'ชิล ๆ สบาย ๆ',
+        emoji: '😌',
+        bgGradient: 'linear-gradient(155deg, #f0fdf4 0%, #e0f2fe 55%, #f5f3ff 100%)',
+        badgeBg: '#dcfce7',
+        badgeText: '#166534',
+        pillClass: 'bg-emerald-50 border-emerald-200/80 text-emerald-900',
+      },
+      {
+        id: 'sleepy',
+        label: 'ง่วง / หมดแรง',
+        emoji: '🥱',
+        bgGradient: 'linear-gradient(155deg, #eef2ff 0%, #f3e8ff 55%, #f1f5f9 100%)',
+        badgeBg: '#e0e7ff',
+        badgeText: '#3730a3',
+        pillClass: 'bg-indigo-50 border-indigo-200/80 text-indigo-900',
+      },
+      {
+        id: 'hyped',
+        label: 'คึก / ตื่นเต้น',
+        emoji: '🤩',
+        bgGradient: 'linear-gradient(155deg, #fdf2f8 0%, #ffedd5 55%, #fef9c3 100%)',
+        badgeBg: '#fce7f3',
+        badgeText: '#9d174d',
+        pillClass: 'bg-pink-50 border-pink-200/80 text-pink-900',
+      },
+      {
+        id: 'annoyed',
+        label: 'หัวร้อน / หงุดหงิด',
+        emoji: '😤',
+        bgGradient: 'linear-gradient(155deg, #fff1f2 0%, #ffe4e6 55%, #ffedd5 100%)',
+        badgeBg: '#ffe4e6',
+        badgeText: '#9f1239',
+        pillClass: 'bg-rose-50 border-rose-200/80 text-rose-900',
+      },
+      {
+        id: 'sad',
+        label: 'นอยด์ / เศร้า ๆ',
+        emoji: '🌧️',
+        bgGradient: 'linear-gradient(155deg, #f1f5f9 0%, #e2e8f0 55%, #eff6ff 100%)',
+        badgeBg: '#e2e8f0',
+        badgeText: '#334155',
+        pillClass: 'bg-slate-100 border-slate-200 text-slate-800',
+      },
+      {
+        id: 'focused',
+        label: 'โฟกัสโหมดทำงาน',
+        emoji: '💻',
+        bgGradient: 'linear-gradient(155deg, #ecfeff 0%, #f0f9ff 55%, #f8fafc 100%)',
+        badgeBg: '#cffafe',
+        badgeText: '#155e75',
+        pillClass: 'bg-cyan-50 border-cyan-200/80 text-cyan-900',
+      },
+      {
+        id: 'hungry',
+        label: 'หิวมากกก',
+        emoji: '🍜',
+        bgGradient: 'linear-gradient(155deg, #fffbeb 0%, #fef3c7 55%, #fee2e2 100%)',
+        badgeBg: '#fed7aa',
+        badgeText: '#9a3412',
+        pillClass: 'bg-orange-50 border-orange-200/80 text-orange-900',
+      },
+    ];
+
+    const PRESET_VIBES = [
+      { emoji: '🎧', text: 'ฟังเพลงชิล ๆ' },
+      { emoji: '☕', text: 'จิบกาแฟ / เครื่องดื่ม' },
+      { emoji: '🎮', text: 'เล่นเกมกับเพื่อน' },
+      { emoji: '🛌', text: 'นอนกลิ้งชาร์จแบต' },
+      { emoji: '📚', text: 'อ่านหนังสือ / ทำการบ้าน' },
+      { emoji: '🚶', text: 'ออกไปเดินเล่น' },
+    ];
+
+    const ENERGY_PRESETS = [15, 35, 50, 75, 100];
+
+    const PRESET_BOOSTERS = [
+      '🍰 ขนมอร่อย',
+      '👀 พักสายตา',
+      '🎮 เล่นเกมชิล ๆ',
+      '🎵 ฟังเพลงโปรด',
+      '🧋 เครื่องดื่มเย็น ๆ',
+      '💬 คุยกับเพื่อน',
+    ];
+
+    const DEFAULT_PIN = '1234';
+
+    function clampEnergy(val) {
+      const num = Number(val);
+      if (Number.isNaN(num)) return 75;
+      return Math.max(0, Math.min(100, Math.round(num)));
+    }
+
+    function normalizeBoosters(rawList) {
+      if (!Array.isArray(rawList)) return [];
+      return rawList
+        .map((item, index) => {
+          if (typeof item === 'string') {
+            const label = item.trim().slice(0, 32);
+            return label ? { id: `b-${index}-${Date.now()}`, label, active: true } : null;
+          }
+          if (item && typeof item === 'object') {
+            const label = typeof item.label === 'string' ? item.label.trim().slice(0, 32) : '';
+            if (!label) return null;
+            return {
+              id: typeof item.id === 'string' && item.id ? item.id : `b-${index}-${Date.now()}`,
+              label,
+              active: item.active !== false,
+            };
+          }
+          return null;
+        })
+        .filter(Boolean)
+        .slice(0, 12);
+    }
+
+    function createDefaultState() {
+      const now = Date.now();
+      return {
+        ownerName: 'ของฉันเอง',
+        pin: DEFAULT_PIN,
+        moodId: 'chill',
+        status: 'นั่งจิบกาแฟเย็น ๆ ฟังเพลงเบา ๆ วันนี้ไม่รีบอะไรเลย',
+        vibe: '🎧 ฟังเพลงชิล ๆ',
+        energy: 75,
+        boosters: [
+          { id: 'def-b-1', label: '🍰 ขนมอร่อย', active: true },
+          { id: 'def-b-2', label: '🎵 ฟังเพลงโปรด', active: true },
+          { id: 'def-b-3', label: '👀 พักสายตา', active: false },
+        ],
+        updatedAt: now,
+        history: [
+          {
+            id: 'h-1',
+            moodId: 'chill',
+            status: 'นั่งจิบกาแฟเย็น ๆ ฟังเพลงเบา ๆ วันนี้ไม่รีบอะไรเลย',
+            vibe: '🎧 ฟังเพลงชิล ๆ',
+            energy: 75,
+            timestamp: now,
+          },
+          {
+            id: 'h-2',
+            moodId: 'hungry',
+            status: 'เที่ยงนี้กินอะไรดีนะ แนะนำร้านหน่อย',
+            vibe: '🍜 หาของอร่อย',
+            energy: 50,
+            timestamp: now - 1000 * 60 * 95,
+          },
+          {
+            id: 'h-3',
+            moodId: 'focused',
+            status: 'เคลียร์งานช่วงเช้าเสร็จไปครึ่งทางแล้ว',
+            vibe: '💻 โฟกัสงาน',
+            energy: 80,
+            timestamp: now - 1000 * 60 * 240,
+          },
+        ],
+      };
+    }
+
+    // =========================================================================
+    // 2. APPLICATION STATE & URL SHARE ENCODING/DECODING
+    // =========================================================================
+    let appState = createDefaultState();
+    let isOwnerUnlocked = false;
+    let selectedMoodInEditor = appState.moodId;
+    let selectedEnergyInEditor = appState.energy;
+    let editorBoostersDraft = normalizeBoosters(appState.boosters);
+    let toastTimeout = null;
+
+    // Encode UTF-8 string safely to Base64URL for sharing via URL hash
+    function encodeStateToHash(stateObj) {
+      try {
+        // Omit internal PIN from public share link so friends don't see PIN hash easily,
+        // while keeping mood, status, vibe, energy, boosters, ownerName, updatedAt, and history.
+        const publicPayload = {
+          ownerName: stateObj.ownerName,
+          moodId: stateObj.moodId,
+          status: stateObj.status,
+          vibe: stateObj.vibe,
+          energy: clampEnergy(stateObj.energy),
+          boosters: normalizeBoosters(stateObj.boosters),
+          updatedAt: stateObj.updatedAt,
+          history: stateObj.history.slice(0, 12),
+        };
+        const jsonStr = JSON.stringify(publicPayload);
+        const bytes = new TextEncoder().encode(jsonStr);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        const base64 = btoa(binary)
+          .replace(/\+/g, '-')
+          .replace(/\//g, '_')
+          .replace(/=+$/, '');
+        return '#vibe=' + base64;
+      } catch (err) {
+        console.error('Failed to encode state to URL hash:', err);
+        return '';
+      }
+    }
+
+    // Decode state from URL hash (#vibe=...) if present
+    function decodeStateFromHash() {
+      try {
+        const hash = window.location.hash || '';
+        const match = hash.match(/[#&]vibe=([A-Za-z0-9\-_]+)/);
+        if (!match) return null;
+
+        let base64 = match[1].replace(/-/g, '+').replace(/_/g, '/');
+        while (base64.length % 4) {
+          base64 += '=';
+        }
+        const binary = atob(base64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        const jsonStr = new TextDecoder().decode(bytes);
+        const parsed = JSON.parse(jsonStr);
+        if (!parsed || typeof parsed !== 'object') return null;
+
+        const base = createDefaultState();
+        const validMood = MOODS.some((m) => m.id === parsed.moodId) ? parsed.moodId : base.moodId;
+        const parsedEnergy =
+          typeof parsed.energy === 'number' || typeof parsed.energy === 'string'
+            ? clampEnergy(parsed.energy)
+            : base.energy;
+        const parsedBoosters = Array.isArray(parsed.boosters)
+          ? normalizeBoosters(parsed.boosters)
+          : base.boosters;
+
+        return {
+          ...base,
+          ownerName: typeof parsed.ownerName === 'string' && parsed.ownerName.trim()
+            ? parsed.ownerName.trim().slice(0, 24)
+            : base.ownerName,
+          moodId: validMood,
+          status: typeof parsed.status === 'string' ? parsed.status.slice(0, 120) : base.status,
+          vibe: typeof parsed.vibe === 'string' ? parsed.vibe.slice(0, 36) : '',
+          energy: parsedEnergy,
+          boosters: parsedBoosters,
+          updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now(),
+          history: Array.isArray(parsed.history)
+            ? parsed.history
+                .filter((item) => item && typeof item === 'object')
+                .slice(0, 15)
+                .map((item, idx) => ({
+                  id: item.id || `h-${idx}-${Date.now()}`,
+                  moodId: MOODS.some((m) => m.id === item.moodId) ? item.moodId : validMood,
+                  status: typeof item.status === 'string' ? item.status.slice(0, 120) : '',
+                  vibe: typeof item.vibe === 'string' ? item.vibe.slice(0, 36) : '',
+                  energy:
+                    typeof item.energy === 'number' || typeof item.energy === 'string'
+                      ? clampEnergy(item.energy)
+                      : parsedEnergy,
+                  timestamp: typeof item.timestamp === 'number' ? item.timestamp : Date.now(),
+                }))
+            : base.history,
+        };
+      } catch (err) {
+        console.warn('Could not decode state from URL hash:', err);
+        return null;
+      }
+    }
+
+    function syncUrlHashWithState(replaceOnly = true) {
+      const nextHash = encodeStateToHash(appState);
+      if (!nextHash) return;
+      if (replaceOnly && window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', nextHash);
+      } else {
+        window.location.hash = nextHash;
+      }
+    }
+
+    // =========================================================================
+    // 3. FORMATTING & HELPERS
+    // =========================================================================
+    function getMoodById(id) {
+      return MOODS.find((m) => m.id === id) || MOODS[1];
+    }
+
+    function getEnergyAppearance(level) {
+      const value = clampEnergy(level);
+      if (value >= 70) {
+        return {
+          label: 'พลังเต็มเปี่ยม',
+          gradient: 'linear-gradient(90deg, #10b981, #34d399)',
+          badgeClass: 'bg-emerald-100 text-emerald-800',
+        };
+      }
+      if (value >= 35) {
+        return {
+          label: 'แบตกลาง ๆ พอไปได้',
+          gradient: 'linear-gradient(90deg, #f59e0b, #fbbf24)',
+          badgeClass: 'bg-amber-100 text-amber-900',
+        };
+      }
+      return {
+        label: 'แบตใกล้หมด ต้องการชาร์ต',
+        gradient: 'linear-gradient(90deg, #f43f5e, #fb7185)',
+        badgeClass: 'bg-rose-100 text-rose-800',
+      };
+    }
+
+    function formatThaiTime(timestamp) {
+      try {
+        const date = new Date(timestamp || Date.now());
+        if (Number.isNaN(date.getTime())) return 'เมื่อสักครู่';
+        const now = new Date();
+        const isSameDay =
+          date.getFullYear() === now.getFullYear() &&
+          date.getMonth() === now.getMonth() &&
+          date.getDate() === now.getDate();
+
+        const timeStr = date.toLocaleTimeString('th-TH', {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+
+        if (isSameDay) {
+          return `วันนี้ • ${timeStr} น.`;
+        }
+
+        const dateStr = date.toLocaleDateString('th-TH', {
+          day: 'numeric',
+          month: 'short',
+        });
+        return `${dateStr} • ${timeStr} น.`;
+      } catch (err) {
+        return 'เมื่อสักครู่';
+      }
+    }
+
+    function showToast(message) {
+      const banner = document.getElementById('toastBanner');
+      const msgEl = document.getElementById('toastMessage');
+      if (!banner || !msgEl) return;
+
+      msgEl.textContent = message;
+      banner.classList.remove('hidden');
+      banner.classList.add('flex');
+
+      if (toastTimeout) {
+        clearTimeout(toastTimeout);
+      }
+      toastTimeout = setTimeout(() => {
+        hideToast();
+      }, 3200);
+    }
+
+    function hideToast() {
+      const banner = document.getElementById('toastBanner');
+      if (!banner) return;
+      banner.classList.add('hidden');
+      banner.classList.remove('flex');
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      // Use execCommand fallback alongside clipboard API for iframe reliability
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      let copied = false;
+      try {
+        copied = document.execCommand('copy');
+      } catch (e) {
+        copied = false;
+      }
+      document.body.removeChild(textarea);
+
+      if (copied) {
+        showToast(successMsg || 'คัดลอกเรียบร้อยแล้ว!');
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard
+          .writeText(text)
+          .then(() => showToast(successMsg || 'คัดลอกเรียบร้อยแล้ว!'))
+          .catch(() => showToast('คัดลอกอัตโนมัติไม่ได้ ลองคัดลอกลิงก์จากแถบด้านบนนะ'));
+      } else {
+        showToast('คัดลอกอัตโนมัติไม่ได้ ลองคัดลอกลิงก์จากแถบด้านบนนะ');
+      }
+    }
+
+    // =========================================================================
+    // 4. UI RENDERING
+    // =========================================================================
+    function renderAll() {
+      const activeMood = getMoodById(appState.moodId);
+
+      // Ambient page background
+      document.body.style.background = activeMood.bgGradient;
+
+      // Header role badge & toggle button
+      const roleBadgeText = document.getElementById('roleBadgeText');
+      const ownerToggleIcon = document.getElementById('ownerToggleIcon');
+      const ownerToggleLabel = document.getElementById('ownerToggleLabel');
+      const friendReadOnlyNote = document.getElementById('friendReadOnlyNote');
+      const ownerEditorPanel = document.getElementById('ownerEditorPanel');
+      const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+      if (isOwnerUnlocked) {
+        roleBadgeText.textContent = 'ปลดล็อกโหมดเจ้าของแล้ว (แก้ไขได้)';
+        ownerToggleIcon.textContent = '🔓';
+        ownerToggleLabel.textContent = 'ล็อกกลับ';
+        friendReadOnlyNote.classList.add('hidden');
+        ownerEditorPanel.classList.remove('hidden');
+        clearHistoryBtn.classList.remove('hidden');
+      } else {
+        roleBadgeText.textContent = 'โหมดเพื่อนดูอย่างเดียว (Read-only)';
+        ownerToggleIcon.textContent = '🔒';
+        ownerToggleLabel.textContent = 'โหมดเจ้าของ';
+        friendReadOnlyNote.classList.remove('hidden');
+        ownerEditorPanel.classList.add('hidden');
+        clearHistoryBtn.classList.add('hidden');
+      }
+
+      // Hero mood card details
+      document.getElementById('displayOwnerName').textContent = appState.ownerName || 'ของฉันเอง';
+      document.getElementById('displayTimestamp').textContent = formatThaiTime(appState.updatedAt);
+
+      const emojiContainer = document.getElementById('moodEmojiContainer');
+      emojiContainer.style.backgroundColor = activeMood.badgeBg;
+      document.getElementById('displayMoodEmoji').textContent = activeMood.emoji;
+      document.getElementById('displayMoodLabel').textContent = activeMood.label;
+
+      const statusText = (appState.status || '').trim();
+      document.getElementById('displayStatusMessage').textContent =
+        statusText || 'วันนี้ยังไม่ได้เขียนข้อความเพิ่ม แต่ส่งฟีลให้ดูแล้วนะ';
+
+      const vibeWrapper = document.getElementById('displayVibeWrapper');
+      const vibeTag = document.getElementById('displayVibeTag');
+      const vibeText = document.getElementById('displayVibeText');
+      const cleanVibe = (appState.vibe || '').trim();
+
+      if (cleanVibe) {
+        vibeWrapper.classList.remove('hidden');
+        vibeTag.className = `inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${activeMood.pillClass}`;
+        vibeText.textContent = cleanVibe;
+      } else {
+        vibeWrapper.classList.add('hidden');
+      }
+
+      // Render Energy Bar & Boosters for friends / viewers
+      renderEnergyDisplay(appState.energy);
+      renderBoostersDisplay(appState.boosters);
+
+      // Render history list
+      renderHistory();
+
+      // If owner mode is open, keep form controls synced
+      if (isOwnerUnlocked) {
+        renderMoodGrid();
+        renderPresetVibes();
+        renderEnergyEditor();
+        renderBoostersEditor();
+        const statusInput = document.getElementById('statusInput');
+        const vibeInput = document.getElementById('vibeInput');
+        const ownerNameInput = document.getElementById('ownerNameInput');
+
+        if (document.activeElement !== statusInput) {
+          statusInput.value = appState.status || '';
+        }
+        if (document.activeElement !== vibeInput) {
+          vibeInput.value = appState.vibe || '';
+        }
+        if (document.activeElement !== ownerNameInput) {
+          ownerNameInput.value = appState.ownerName || '';
+        }
+        updateCharCounter();
+      }
+    }
+
+    function renderEnergyDisplay(energyValue) {
+      const value = clampEnergy(energyValue);
+      const appearance = getEnergyAppearance(value);
+
+      const percentEl = document.getElementById('displayEnergyPercent');
+      const labelEl = document.getElementById('displayEnergyLabel');
+      const fillEl = document.getElementById('displayEnergyBarFill');
+      const trackEl = document.getElementById('energyProgressBarTrack');
+
+      if (percentEl) {
+        percentEl.textContent = `${value}%`;
+        percentEl.className = `px-2 py-0.5 rounded-full text-xs font-bold ${appearance.badgeClass}`;
+      }
+      if (labelEl) {
+        labelEl.textContent = appearance.label;
+      }
+      if (fillEl) {
+        fillEl.style.width = `${value}%`;
+        fillEl.style.background = appearance.gradient;
+      }
+      if (trackEl) {
+        trackEl.setAttribute('aria-valuenow', String(value));
+      }
+    }
+
+    function renderBoostersDisplay(boostersList) {
+      const listEl = document.getElementById('displayBoostersList');
+      const countEl = document.getElementById('displayBoostersCount');
+      if (!listEl || !countEl) return;
+
+      const items = normalizeBoosters(boostersList);
+      listEl.innerHTML = '';
+
+      if (items.length === 0) {
+        countEl.textContent = '';
+        listEl.innerHTML = `
+          <span class="text-xs text-stone-400">ยังไม่ได้ระบุสิ่งที่ต้องการเพิ่มตอนนี้</span>
+        `;
+        return;
+      }
+
+      const activeCount = items.filter((b) => b.active).length;
+      countEl.textContent = activeCount > 0 ? `อยากได้ ${activeCount} อย่าง` : 'รายการที่เคยบันทึก';
+
+      items.forEach((item) => {
+        const chip = document.createElement('span');
+        chip.className = item.active
+          ? 'inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-amber-100/90 text-amber-950 border border-amber-200/80'
+          : 'inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-white text-stone-400 border border-stone-200/70 line-through';
+        chip.textContent = escapeHtml(item.label);
+        listEl.appendChild(chip);
+      });
+    }
+
+    function renderEnergyEditor() {
+      const value = clampEnergy(selectedEnergyInEditor);
+      const appearance = getEnergyAppearance(value);
+      const slider = document.getElementById('energySlider');
+      const badge = document.getElementById('editorEnergyBadge');
+      const presetsRow = document.getElementById('energyPresetsRow');
+
+      if (slider) slider.value = String(value);
+      if (badge) {
+        badge.textContent = `${value}%`;
+        badge.className = `px-2.5 py-0.5 rounded-full text-xs font-bold ${appearance.badgeClass}`;
+      }
+
+      if (!presetsRow) return;
+      presetsRow.innerHTML = '';
+
+      ENERGY_PRESETS.forEach((presetVal) => {
+        const isSelected = value === presetVal;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = [
+          'py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer',
+          isSelected
+            ? 'bg-stone-900 text-white border-stone-900'
+            : 'bg-white hover:bg-stone-100 text-stone-700 border-stone-200',
+        ].join(' ');
+        btn.textContent = `${presetVal}%`;
+        btn.addEventListener('click', () => {
+          selectedEnergyInEditor = presetVal;
+          renderEnergyEditor();
+        });
+        presetsRow.appendChild(btn);
+      });
+    }
+
+    function renderBoostersEditor() {
+      const presetRow = document.getElementById('presetBoostersRow');
+      const editorList = document.getElementById('editorBoostersList');
+      if (!presetRow || !editorList) return;
+
+      presetRow.innerHTML = '';
+      PRESET_BOOSTERS.forEach((label) => {
+        const alreadyExists = editorBoostersDraft.some(
+          (b) => b.label.toLowerCase() === label.toLowerCase()
+        );
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = [
+          'shrink-0 px-2.5 py-1 rounded-full text-xs font-medium border transition cursor-pointer',
+          alreadyExists
+            ? 'bg-amber-100 border-amber-300 text-amber-900 font-semibold'
+            : 'bg-white hover:bg-stone-100 border-stone-200 text-stone-700',
+        ].join(' ');
+        btn.textContent = alreadyExists ? `✓ ${label}` : `+ ${label}`;
+        btn.addEventListener('click', () => {
+          addBoosterToDraft(label);
+        });
+        presetRow.appendChild(btn);
+      });
+
+      editorList.innerHTML = '';
+      if (editorBoostersDraft.length === 0) {
+        editorList.innerHTML = `
+          <span class="text-xs text-stone-400">ยังไม่มีรายการ กดเลือกด้านบนหรือพิมพ์เพิ่มได้เลย</span>
+        `;
+        return;
+      }
+
+      editorBoostersDraft.forEach((item) => {
+        const pill = document.createElement('div');
+        pill.className = [
+          'inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full text-xs font-semibold border transition',
+          item.active
+            ? 'bg-amber-100/90 border-amber-300 text-amber-950'
+            : 'bg-white border-stone-200 text-stone-400',
+        ].join(' ');
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = item.active
+          ? 'cursor-pointer hover:underline'
+          : 'cursor-pointer line-through hover:underline';
+        toggleBtn.textContent = item.label;
+        toggleBtn.title = item.active ? 'แตะเพื่อพักไว้ก่อน' : 'แตะเพื่อบอกว่าอยากได้ตอนนี้';
+        toggleBtn.addEventListener('click', () => {
+          item.active = !item.active;
+          renderBoostersEditor();
+        });
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className =
+          'w-5 h-5 rounded-full hover:bg-rose-100 hover:text-rose-700 text-stone-500 flex items-center justify-center text-[11px] cursor-pointer';
+        removeBtn.setAttribute('aria-label', `ลบ ${item.label}`);
+        removeBtn.textContent = '✕';
+        removeBtn.addEventListener('click', () => {
+          editorBoostersDraft = editorBoostersDraft.filter((b) => b.id !== item.id);
+          renderBoostersEditor();
+        });
+
+        pill.appendChild(toggleBtn);
+        pill.appendChild(removeBtn);
+        editorList.appendChild(pill);
+      });
+    }
+
+    function addBoosterToDraft(rawLabel) {
+      const cleaned = String(rawLabel || '').trim().slice(0, 32);
+      if (!cleaned) return;
+      if (editorBoostersDraft.length >= 12) {
+        showToast('เพิ่มได้สูงสุด 12 รายการนะ');
+        return;
+      }
+
+      const existing = editorBoostersDraft.find(
+        (b) => b.label.toLowerCase() === cleaned.toLowerCase()
+      );
+      if (existing) {
+        existing.active = true;
+      } else {
+        editorBoostersDraft.push({
+          id: `b-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          label: cleaned,
+          active: true,
+        });
+      }
+      renderBoostersEditor();
+    }
+
+    function renderMoodGrid() {
+      const grid = document.getElementById('moodGrid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      MOODS.forEach((mood) => {
+        const isSelected = mood.id === selectedMoodInEditor;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = [
+          'flex flex-col items-center justify-center gap-1 p-3 rounded-2xl border text-center transition cursor-pointer',
+          isSelected
+            ? 'bg-stone-900 text-white border-stone-900 shadow-sm scale-[1.02]'
+            : 'bg-stone-50/80 hover:bg-stone-100 text-stone-800 border-stone-200/80',
+        ].join(' ');
+
+        btn.innerHTML = `
+          <span class="text-2xl leading-none">${mood.emoji}</span>
+          <span class="text-[11px] font-semibold leading-tight mt-0.5">${mood.label}</span>
+        `;
+
+        btn.addEventListener('click', () => {
+          selectedMoodInEditor = mood.id;
+          renderMoodGrid();
+        });
+
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderPresetVibes() {
+      const row = document.getElementById('presetVibesRow');
+      const vibeInput = document.getElementById('vibeInput');
+      if (!row || !vibeInput) return;
+      row.innerHTML = '';
+
+      PRESET_VIBES.forEach((preset) => {
+        const fullText = `${preset.emoji} ${preset.text}`;
+        const isActive = vibeInput.value.trim() === fullText;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = [
+          'shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer',
+          isActive
+            ? 'bg-amber-200/80 border-amber-300 text-amber-950 font-semibold'
+            : 'bg-stone-50 hover:bg-stone-100 border-stone-200/80 text-stone-700',
+        ].join(' ');
+        chip.textContent = fullText;
+
+        chip.addEventListener('click', () => {
+          vibeInput.value = isActive ? '' : fullText;
+          renderPresetVibes();
+        });
+
+        row.appendChild(chip);
+      });
+    }
+
+    function renderHistory() {
+      const listEl = document.getElementById('historyList');
+      if (!listEl) return;
+      listEl.innerHTML = '';
+
+      const items = Array.isArray(appState.history) ? appState.history : [];
+      if (items.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-6 px-4 rounded-2xl bg-stone-50/70 border border-dashed border-stone-200 text-xs text-stone-400">
+            ยังไม่มีประวัติอารมณ์ในช่วงนี้
+          </div>
+        `;
+        return;
+      }
+
+      items.slice(0, 8).forEach((entry) => {
+        const moodObj = getMoodById(entry.moodId);
+        const row = document.createElement('div');
+        row.className =
+          'flex items-start gap-3 p-3 rounded-2xl bg-stone-50/80 hover:bg-white border border-stone-200/60 transition';
+
+        row.innerHTML = `
+          <div
+            class="w-10 h-10 rounded-2xl flex items-center justify-center text-xl shrink-0"
+            style="background-color: ${moodObj.badgeBg};"
+          >
+            ${moodObj.emoji}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-stone-800 truncate">${moodObj.label}</span>
+              <span class="text-[11px] text-stone-400 shrink-0">${formatThaiTime(entry.timestamp)}</span>
+            </div>
+            <p class="text-xs text-stone-600 mt-0.5 break-words leading-relaxed">
+              ${escapeHtml(entry.status || 'อัปเดตฟีล')}
+            </p>
+            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+              ${
+                typeof entry.energy === 'number'
+                  ? `<span class="text-[11px] font-semibold text-stone-600 bg-white border border-stone-200/70 px-2 py-0.5 rounded-full">⚡ ${clampEnergy(entry.energy)}%</span>`
+                  : ''
+              }
+              ${
+                entry.vibe
+                  ? `<span class="text-[11px] font-medium text-stone-500 bg-white border border-stone-200/70 px-2 py-0.5 rounded-full">${escapeHtml(entry.vibe)}</span>`
+                  : ''
+              }
+            </div>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function updateCharCounter() {
+      const input = document.getElementById('statusInput');
+      const counter = document.getElementById('statusCharCount');
+      if (input && counter) {
+        counter.textContent = `${input.value.length}/120`;
+      }
+    }
+
+    // =========================================================================
+    // 5. PIN MODAL & OWNER MODE ACTIONS
+    // =========================================================================
+    function openPinModal() {
+      const modal = document.getElementById('pinModal');
+      const input = document.getElementById('pinInput');
+      const errMsg = document.getElementById('pinErrorMsg');
+      errMsg.classList.add('hidden');
+      input.value = '';
+      modal.classList.remove('hidden');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closePinModal() {
+      document.getElementById('pinModal').classList.add('hidden');
+    }
+
+    function handleOwnerToggleClick() {
+      if (isOwnerUnlocked) {
+        isOwnerUnlocked = false;
+        showToast('ล็อกโหมดเจ้าของเรียบร้อยแล้ว');
+        renderAll();
+      } else {
+        openPinModal();
+      }
+    }
+
+    function handlePinSubmit(e) {
+      e.preventDefault();
+      const enteredPin = document.getElementById('pinInput').value.trim();
+      const expectedPin = appState.pin || DEFAULT_PIN;
+      const errMsg = document.getElementById('pinErrorMsg');
+
+      if (enteredPin === expectedPin) {
+        isOwnerUnlocked = true;
+        selectedMoodInEditor = appState.moodId;
+        selectedEnergyInEditor = clampEnergy(appState.energy);
+        editorBoostersDraft = normalizeBoosters(appState.boosters);
+        closePinModal();
+        showToast('ยินดีต้อนรับกลับสู่โหมดเจ้าของ ✨');
+        renderAll();
+      } else {
+        errMsg.classList.remove('hidden');
+      }
+    }
+
+    function handleMoodFormSubmit(e) {
+      e.preventDefault();
+      if (!isOwnerUnlocked) {
+        openPinModal();
+        return;
+      }
+
+      const statusVal = document.getElementById('statusInput').value.trim();
+      const vibeVal = document.getElementById('vibeInput').value.trim();
+      const ownerNameVal = document.getElementById('ownerNameInput').value.trim();
+      const newPinVal = document.getElementById('newPinInput').value.trim();
+      const energyVal = clampEnergy(selectedEnergyInEditor);
+      const boostersVal = normalizeBoosters(editorBoostersDraft);
+
+      const now = Date.now();
+      const updatedOwnerName = ownerNameVal || 'ของฉันเอง';
+      const updatedStatus = statusVal || 'อัปเดตอารมณ์ใหม่แล้ว';
+
+      // Validate optional new PIN (4-6 digits)
+      if (newPinVal) {
+        if (!/^\d{4,6}$/.test(newPinVal)) {
+          showToast('รหัส PIN ต้องเป็นตัวเลข 4-6 หลักเท่านั้นนะ');
+          return;
+        }
+        appState.pin = newPinVal;
+        document.getElementById('newPinInput').value = '';
+      }
+
+      appState.ownerName = updatedOwnerName;
+      appState.moodId = selectedMoodInEditor;
+      appState.status = updatedStatus;
+      appState.vibe = vibeVal;
+      appState.energy = energyVal;
+      appState.boosters = boostersVal;
+      appState.updatedAt = now;
+
+      // Prepend new mood snapshot to history
+      const newEntry = {
+        id: `h-${now}-${Math.random().toString(36).slice(2, 6)}`,
+        moodId: selectedMoodInEditor,
+        status: updatedStatus,
+        vibe: vibeVal,
+        energy: energyVal,
+        timestamp: now,
+      };
+      appState.history = [newEntry, ...(appState.history || [])].slice(0, 15);
+
+      syncUrlHashWithState(true);
+      renderAll();
+      showToast('อัปเดตอารมณ์ พลังงาน และลิงก์แชร์เรียบร้อยแล้ว! 🎉');
+    }
+
+    // =========================================================================
+    // 6. SHARE LINK, EXPORT & IMPORT STATE
+    // =========================================================================
+    function getShareableUrl() {
+      const hash = encodeStateToHash(appState);
+      const baseWithoutHash = window.location.href.split('#')[0];
+      return `${baseWithoutHash}${hash}`;
+    }
+
+    function handleCopyShareLink() {
+      syncUrlHashWithState(true);
+      const shareUrl = getShareableUrl();
+      copyTextToClipboard(shareUrl, 'คัดลอกลิงก์สำหรับแชร์ให้เพื่อนแล้ว! 🔗');
+    }
+
+    function handleExportJson() {
+      const exportData = {
+        ownerName: appState.ownerName,
+        moodId: appState.moodId,
+        status: appState.status,
+        vibe: appState.vibe,
+        energy: clampEnergy(appState.energy),
+        boosters: normalizeBoosters(appState.boosters),
+        updatedAt: appState.updatedAt,
+        history: appState.history,
+      };
+      copyTextToClipboard(JSON.stringify(exportData, null, 2), 'คัดลอกข้อมูล JSON เรียบร้อยแล้ว! 📤');
+    }
+
+    function openImportModal() {
+      if (!isOwnerUnlocked) {
+        openPinModal();
+        return;
+      }
+      document.getElementById('importJsonTextarea').value = '';
+      document.getElementById('importModal').classList.remove('hidden');
+    }
+
+    function closeImportModal() {
+      document.getElementById('importModal').classList.add('hidden');
+    }
+
+    function handleConfirmImport() {
+      const raw = document.getElementById('importJsonTextarea').value.trim();
+      if (!raw) {
+        showToast('กรุณาวางข้อมูล JSON ก่อนนะ');
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') {
+          throw new Error('Invalid JSON structure');
+        }
+
+        const base = createDefaultState();
+        const validMood = MOODS.some((m) => m.id === parsed.moodId) ? parsed.moodId : appState.moodId;
+        const nextEnergy =
+          typeof parsed.energy === 'number' || typeof parsed.energy === 'string'
+            ? clampEnergy(parsed.energy)
+            : appState.energy;
+        const nextBoosters = Array.isArray(parsed.boosters)
+          ? normalizeBoosters(parsed.boosters)
+          : appState.boosters;
+
+        appState = {
+          ...appState,
+          ownerName:
+            typeof parsed.ownerName === 'string' && parsed.ownerName.trim()
+              ? parsed.ownerName.trim().slice(0, 24)
+              : appState.ownerName,
+          moodId: validMood,
+          status: typeof parsed.status === 'string' ? parsed.status.slice(0, 120) : base.status,
+          vibe: typeof parsed.vibe === 'string' ? parsed.vibe.slice(0, 36) : '',
+          energy: nextEnergy,
+          boosters: nextBoosters,
+          updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now(),
+          history: Array.isArray(parsed.history)
+            ? parsed.history.slice(0, 15).map((h, i) => ({
+                id: h.id || `imp-${i}-${Date.now()}`,
+                moodId: MOODS.some((m) => m.id === h.moodId) ? h.moodId : validMood,
+                status: typeof h.status === 'string' ? h.status.slice(0, 120) : '',
+                vibe: typeof h.vibe === 'string' ? h.vibe.slice(0, 36) : '',
+                energy:
+                  typeof h.energy === 'number' || typeof h.energy === 'string'
+                    ? clampEnergy(h.energy)
+                    : nextEnergy,
+                timestamp: typeof h.timestamp === 'number' ? h.timestamp : Date.now(),
+              }))
+            : appState.history,
+        };
+
+        selectedMoodInEditor = appState.moodId;
+        selectedEnergyInEditor = appState.energy;
+        editorBoostersDraft = normalizeBoosters(appState.boosters);
+        syncUrlHashWithState(true);
+        closeImportModal();
+        renderAll();
+        showToast('นำเข้าข้อมูลสถานะสำเร็จแล้ว! 📥');
+      } catch (err) {
+        console.error('Import error:', err);
+        showToast('รูปแบบ JSON ไม่ถูกต้อง ลองตรวจสอบอีกครั้งนะ');
+      }
+    }
+
+    function handleClearHistory() {
+      if (!isOwnerUnlocked) return;
+      appState.history = [];
+      syncUrlHashWithState(true);
+      renderHistory();
+      showToast('ล้างประวัติอารมณ์เรียบร้อยแล้ว');
+    }
+
+    // =========================================================================
+    // 7. INITIALIZATION & EVENT LISTENERS
+    // =========================================================================
+    function initApp() {
+      const hashState = decodeStateFromHash();
+      if (hashState) {
+        appState = hashState;
+      } else {
+        appState = createDefaultState();
+        syncUrlHashWithState(true);
+      }
+
+      selectedMoodInEditor = appState.moodId;
+      selectedEnergyInEditor = clampEnergy(appState.energy);
+      editorBoostersDraft = normalizeBoosters(appState.boosters);
+
+      // Top bar & share events
+      document.getElementById('ownerToggleBtn').addEventListener('click', handleOwnerToggleClick);
+      document.getElementById('shareLinkBtn').addEventListener('click', handleCopyShareLink);
+      document.getElementById('copyShareUrlBtn').addEventListener('click', handleCopyShareLink);
+      document.getElementById('exportJsonBtn').addEventListener('click', handleExportJson);
+      document.getElementById('lockOwnerBtn').addEventListener('click', () => {
+        isOwnerUnlocked = false;
+        showToast('ล็อกโหมดเจ้าของเรียบร้อยแล้ว');
+        renderAll();
+      });
+
+      // Toast close
+      document.getElementById('toastCloseBtn').addEventListener('click', hideToast);
+
+      // PIN Modal events
+      document.getElementById('closePinModalBtn').addEventListener('click', closePinModal);
+      document.getElementById('pinForm').addEventListener('submit', handlePinSubmit);
+      document.getElementById('pinModal').addEventListener('click', (e) => {
+        if (e.target.id === 'pinModal') closePinModal();
+      });
+
+      // Editor form events
+      document.getElementById('moodForm').addEventListener('submit', handleMoodFormSubmit);
+      document.getElementById('statusInput').addEventListener('input', updateCharCounter);
+      document.getElementById('vibeInput').addEventListener('input', renderPresetVibes);
+      document.getElementById('energySlider').addEventListener('input', (e) => {
+        selectedEnergyInEditor = clampEnergy(e.target.value);
+        renderEnergyEditor();
+      });
+      document.getElementById('addBoosterBtn').addEventListener('click', () => {
+        const boosterInput = document.getElementById('newBoosterInput');
+        if (!boosterInput) return;
+        addBoosterToDraft(boosterInput.value);
+        boosterInput.value = '';
+        boosterInput.focus();
+      });
+      document.getElementById('newBoosterInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const boosterInput = e.currentTarget;
+          addBoosterToDraft(boosterInput.value);
+          boosterInput.value = '';
+        }
+      });
+      document.getElementById('clearHistoryBtn').addEventListener('click', handleClearHistory);
+
+      // Import modal events
+      document.getElementById('openImportModalBtn').addEventListener('click', openImportModal);
+      document.getElementById('closeImportModalBtn').addEventListener('click', closeImportModal);
+      document.getElementById('cancelImportBtn').addEventListener('click', closeImportModal);
+      document.getElementById('confirmImportBtn').addEventListener('click', handleConfirmImport);
+      document.getElementById('importModal').addEventListener('click', (e) => {
+        if (e.target.id === 'importModal') closeImportModal();
+      });
+
+      // Listen for URL hash changes (e.g., if friend opens or pastes a new link)
+      window.addEventListener('hashchange', () => {
+        const updated = decodeStateFromHash();
+        if (updated) {
+          appState = { ...updated, pin: appState.pin };
+          selectedMoodInEditor = appState.moodId;
+          selectedEnergyInEditor = clampEnergy(appState.energy);
+          editorBoostersDraft = normalizeBoosters(appState.boosters);
+          renderAll();
+        }
+      });
+
+      renderAll();
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
